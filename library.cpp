@@ -188,6 +188,8 @@ LIBRARY_HANDLE findInstrumentLibrary() {
             std::string parent = jvmPath.substr(0, pos);
             searchPaths.push_back(parent + "/jre/lib/amd64/" LIB_NAME);
             searchPaths.push_back(parent + "/jre/lib/" LIB_NAME);
+            // Java 8 started through jre/bin/java: the JVM directory is <jdk>/jre/bin.
+            searchPaths.push_back(parent + "/lib/amd64/" LIB_NAME);
             searchPaths.push_back(parent + "/lib/" LIB_NAME);
             searchPaths.push_back(parent + "/lib/server/" LIB_NAME);
         }

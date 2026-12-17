@@ -1,0 +1,160 @@
+name: Native libraries
+
+# Builds libJvmContext for every bundled platform in a fixed environment, then tests the result:
+# on each OS and Java version, with JAVA_HOME pointing at a different JDK than the JVM under test,
+# and on older Linux distributions. The built libraries are uploaded as artifacts; a release copies
+# them into src/main/resources.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'library.cpp'
+      - 'CMakeLists.txt'
+      - 'src/**'
+      - '.github/workflows/natives.yml'
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-latest
+    # glibc 2.28: the library loads on RHEL/Rocky 8+, Debian 10+, Ubuntu 18.10+.
+    container: quay.io/pypa/manylinux_2_28_x86_64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+      - name: Build
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+          mkdir -p out/linux-x86-64
+          cp build/libJvmContext.so out/linux-x86-64/libJvmContext.so
+      - name: Check dependencies
+        run: |
+          readelf -d out/linux-x86-64/libJvmContext.so | grep NEEDED
+          if readelf -d out/linux-x86-64/libJvmContext.so | grep -q 'libstdc++'; then
+            echo "::error::libstdc++ must be linked statically"; exit 1
+          fi
+          echo "Highest GLIBC symbol version:"
+          objdump -T out/linux-x86-64/libJvmContext.so | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-linux-x86-64
+          path: out/
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+      - name: Build
+        shell: bash
+        run: |
+          cmake -S . -B build -A x64
+          cmake --build build --config Release
+          mkdir -p out/win32-x86-64
+          cp build/Release/JvmContext.dll out/win32-x86-64/libJvmContext.dll
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-win32-x86-64
+          path: out/
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '11'
+      - name: Build
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+          mkdir -p out/darwin-aarch64
+          cp build/libJvmContext.dylib out/darwin-aarch64/libJvmContext.dylib
+      - name: Check architecture, minimum macOS and signature
+        run: |
+          lipo -info out/darwin-aarch64/libJvmContext.dylib
+          otool -l out/darwin-aarch64/libJvmContext.dylib | grep -A3 LC_BUILD_VERSION
+          codesign --verify --verbose out/darwin-aarch64/libJvmContext.dylib
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-darwin-aarch64
+          path: out/
+
+  test:
+    needs: [build-linux, build-windows, build-macos]
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        java: ['8', '11', '17', '21', '25']
+        exclude:
+          # macos-latest is Apple Silicon; Temurin publishes no arm64 macOS build of Java 8.
+          - os: macos-latest
+            java: '8'
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: native-*
+          merge-multiple: true
+          path: src/main/resources
+      # Installed first, so the matrix JDK below stays JAVA_HOME.
+      - name: Set up a second JDK
+        id: other
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java == '21' && '17' || '21' }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - name: Test
+        shell: bash
+        run: |
+          mvn -B test
+          grep -h "Tests run" target/surefire-reports/*.txt
+      - name: Test with JAVA_HOME pointing at a different JDK than the test JVM
+        shell: bash
+        run: |
+          OTHER_JAVA="${{ steps.other.outputs.path }}/bin/java"
+          if [ "$RUNNER_OS" = "Windows" ]; then OTHER_JAVA="$OTHER_JAVA.exe"; fi
+          echo "JAVA_HOME=$JAVA_HOME, test JVM=$OTHER_JAVA"
+          mvn -B test "-Djvm=$OTHER_JAVA"
+          grep -h "Tests run" target/surefire-reports/*.txt
+
+  test-old-linux:
+    needs: build-linux
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['debian:11', 'rockylinux:8']
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    steps:
+      - name: Install a JDK and Maven
+        run: |
+          if command -v apt-get >/dev/null; then
+            apt-get update && apt-get install -y --no-install-recommends openjdk-11-jdk-headless maven
+          else
+            dnf install -y java-11-openjdk-devel maven
+          fi
+          ldd --version | head -1
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-linux-x86-64
+          path: src/main/resources
+      - name: Test
+        run: |
+          mvn -B test
+          grep -h "Tests run" target/surefire-reports/*.txt
