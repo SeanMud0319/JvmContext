@@ -4,7 +4,7 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>top.nontage</groupId>
     <artifactId>jvm-context</artifactId>
-    <version>1.0.0</version>
+    <version>1.1.0</version>
 
     <name>jvm-context</name>
     <description>A library for generate instrumentation api from native.</description>

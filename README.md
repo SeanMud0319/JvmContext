@@ -17,6 +17,17 @@ A lightweight utility that provides access to the JVM's `Instrumentation` instan
 | Java 22 |   ✅    |
 | Java 25 |   ✅    |
 
+## Platforms Supported
+
+| Platform | Native library |
+|:---------|:--------------:|
+| Windows x86-64 | ✅ |
+| Linux x86-64 | ✅ |
+| macOS arm64 (Apple Silicon) | ✅ (since 1.1.0) |
+
+Other platforms (Intel Macs, Linux arm64, ...) throw an `UnsupportedOperationException` that names the
+platform.
+
 
 ## Installation
 
@@ -28,7 +39,7 @@ Add the following dependency to your `pom.xml`:
 <dependency>
     <groupId>top.nontage</groupId>
     <artifactId>jvm-context</artifactId>
-    <version>1.0.0</version>
+    <version>1.1.0</version>
 </dependency>
 ```
 
@@ -38,7 +49,7 @@ Add the following dependency to your `build.gradle`:
 
 ```gradle
 dependencies {
-    implementation 'top.nontage:jvm-context:1.0.0'
+    implementation 'top.nontage:jvm-context:1.1.0'
 }
 ```
 

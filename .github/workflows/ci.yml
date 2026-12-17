@@ -6,8 +6,12 @@ jobs:
   test:
     strategy:
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
         java: ['8', '11', '17', '21', '22', '25']
+        exclude:
+          # macos-latest is Apple Silicon; Temurin publishes no arm64 macOS build of Java 8.
+          - os: macos-latest
+            java: '8'
 
     runs-on: ${{ matrix.os }}
 
