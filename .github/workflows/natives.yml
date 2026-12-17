@@ -14,6 +14,10 @@ on:
       - 'src/**'
       - '.github/workflows/natives.yml'
 
+# The local Maven repository lives in the workspace so actions/cache can share it (see the cache step).
+env:
+  MAVEN_OPTS: -Dmaven.repo.local=.m2repo
+
 jobs:
   build-linux:
     runs-on: ubuntu-latest
@@ -102,6 +106,15 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      # One Maven repository for every job (paths relative to the workspace work across OSes and
+      # containers), so Maven Central is not hit by each job: it rate-limits GitHub runners (HTTP 429).
+      - name: Cache the Maven repository
+        uses: actions/cache@v4
+        with:
+          path: .m2repo
+          key: maven-${{ hashFiles('pom.xml') }}
+          restore-keys: maven-
+          enableCrossOsArchive: true
       - uses: actions/download-artifact@v4
         with:
           pattern: native-*
@@ -152,6 +165,15 @@ jobs:
           fi
           ldd --version | head -1
       - uses: actions/checkout@v4
+      # One Maven repository for every job (paths relative to the workspace work across OSes and
+      # containers), so Maven Central is not hit by each job: it rate-limits GitHub runners (HTTP 429).
+      - name: Cache the Maven repository
+        uses: actions/cache@v4
+        with:
+          path: .m2repo
+          key: maven-${{ hashFiles('pom.xml') }}
+          restore-keys: maven-
+          enableCrossOsArchive: true
       - uses: actions/download-artifact@v4
         with:
           name: native-linux-x86-64
