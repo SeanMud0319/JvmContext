@@ -137,13 +137,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: ['debian:11', 'rockylinux:8']
+        # Ubuntu 22.04 lacks GLIBCXX_3.4.32, which the hand-built 1.1.0 library needed; Rocky 8 is glibc 2.28.
+        image: ['ubuntu:22.04', 'rockylinux:8']
     runs-on: ubuntu-latest
     container: ${{ matrix.image }}
     steps:
       - name: Install a JDK and Maven
         run: |
           if command -v apt-get >/dev/null; then
+            export DEBIAN_FRONTEND=noninteractive
             apt-get update && apt-get install -y --no-install-recommends openjdk-11-jdk-headless maven
           else
             dnf install -y java-11-openjdk-devel maven
