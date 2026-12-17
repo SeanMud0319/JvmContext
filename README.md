@@ -28,6 +28,10 @@ A lightweight utility that provides access to the JVM's `Instrumentation` instan
 Other platforms (Intel Macs, Linux arm64, ...) throw an `UnsupportedOperationException` that names the
 platform.
 
+Since 1.1.1 the libraries are built by CI (`.github/workflows/natives.yml`): the Linux library needs glibc
+2.28 or newer and no libstdc++, the macOS library macOS 11 or newer, the Windows library no Visual C++
+runtime.
+
 
 ## Installation
 
@@ -39,7 +43,7 @@ Add the following dependency to your `pom.xml`:
 <dependency>
     <groupId>top.nontage</groupId>
     <artifactId>jvm-context</artifactId>
-    <version>1.1.0</version>
+    <version>1.1.1</version>
 </dependency>
 ```
 
@@ -49,7 +53,7 @@ Add the following dependency to your `build.gradle`:
 
 ```gradle
 dependencies {
-    implementation 'top.nontage:jvm-context:1.1.0'
+    implementation 'top.nontage:jvm-context:1.1.1'
 }
 ```
 
